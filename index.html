@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ARIFIFAFOOD | Système de Gestion Pro</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --accent: #e67e22;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --info: #3498db;
+            --light: #f4f7f6;
+            --white: #ffffff;
+            --gray: #95a5a6;
+        }
+
+        * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; }
+        body { background: var(--light); color: var(--primary); overflow: hidden; }
+
+        /* --- AUTHENTIFICATION --- */
+        #auth-overlay {
+            position: fixed; top:0; left:0; width:100%; height:100%; 
+            background: linear-gradient(135deg, #2c3e50 0%, #000000 100%);
+            display: flex; justify-content: center; align-items: center; z-index: 9999;
+        }
+        .auth-card { background: white; padding: 40px; border-radius: 15px; width: 380px; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
+        .auth-card h1 { color: var(--accent); margin-bottom: 20px; font-size: 28px; letter-spacing: 1px; }
+        input, select { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; }
+        .btn-auth { background: var(--accent); color: white; border: none; padding: 12px; width: 100%; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 16px; transition: 0.3s; }
+        .btn-auth:hover { background: #d35400; }
+
+        /* --- LAYOUT PRINCIPAL --- */
+        #main-app { display: none; grid-template-columns: 260px 1fr; height: 100vh; }
+        .sidebar { background: var(--primary); color: white; padding: 25px; display: flex; flex-direction: column; box-shadow: 4px 0 10px rgba(0,0,0,0.1); }
+        .sidebar h2 { color: var(--accent); margin-bottom: 40px; text-align: center; font-size: 22px; }
+        .nav-link { 
+            padding: 14px 18px; cursor: pointer; border-radius: 10px; margin-bottom: 8px; 
+            transition: 0.3s; display: flex; align-items: center; gap: 12px; font-weight: 500; color: #bdc3c7;
+        }
+        .nav-link:hover, .nav-link.active { background: rgba(255,255,255,0.1); color: var(--accent); }
+        .content { padding: 30px; overflow-y: auto; height: 100vh; }
+
+        /* --- BOUTONS PROFESSIONNELS --- */
+        .btn-action {
+            padding: 8px 14px; border: none; border-radius: 6px; cursor: pointer;
+            font-size: 13px; font-weight: 600; transition: all 0.3s;
+            display: inline-flex; align-items: center; gap: 6px; color: white;
+        }
+        .btn-edit { background-color: var(--info); }
+        .btn-edit:hover { background-color: #2980b9; transform: translateY(-2px); }
+        .btn-restock { background-color: var(--success); }
+        .btn-restock:hover { background-color: #219150; transform: translateY(-2px); }
+        .btn-delete { background-color: var(--danger); }
+        .btn-delete:hover { background-color: #c0392b; transform: translateY(-2px); }
+
+        /* --- POS / CAISSE --- */
+        .pos-container { display: grid; grid-template-columns: 1fr 380px; gap: 25px; height: 100%; }
+        .cat-bar { display: flex; gap: 10px; margin-bottom: 25px; overflow-x: auto; padding-bottom: 5px; }
+        .cat-btn { padding: 10px 20px; border-radius: 25px; border: 1px solid #ddd; background: white; cursor: pointer; font-weight: 600; white-space: nowrap; transition: 0.3s; }
+        .cat-btn.active { background: var(--accent); color: white; border-color: var(--accent); box-shadow: 0 4px 10px rgba(230, 126, 34, 0.3); }
+        
+        .product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 20px; }
+        .product-card { 
+            background: white; padding: 20px; border-radius: 15px; text-align: center;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); cursor: pointer; transition: 0.3s; border: 1px solid transparent;
+        }
+        .product-card:hover { transform: translateY(-5px); border-color: var(--accent); box-shadow: 0 10px 20px rgba(0,0,0,0.1); }
+        .product-card b { display: block; margin-top: 12px; color: var(--accent); font-size: 18px; }
+
+        /* --- PANIER --- */
+        .cart { background: white; border-radius: 20px; display: flex; flex-direction: column; height: calc(100vh - 120px); box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+        .cart-header { padding: 20px; border-bottom: 1px solid #eee; font-weight: bold; font-size: 18px; }
+        .cart-items { flex: 1; padding: 20px; overflow-y: auto; }
+        .cart-total { padding: 25px; border-top: 1px solid #eee; background: #fcfcfc; border-radius: 0 0 20px 20px; }
+        .cart-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; padding-bottom: 10px; border-bottom: 1px solid #f9f9f9; }
+
+        /* --- TABLES --- */
+        .pro-table { width: 100%; border-collapse: collapse; background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        .pro-table th { background: #f8f9fa; padding: 18px; text-align: left; font-weight: 600; color: var(--primary); text-transform: uppercase; font-size: 12px; letter-spacing: 0.5px; }
+        .pro-table td { padding: 18px; border-bottom: 1px solid #eee; font-size: 14px; }
+        .badge-cat { background: #ebf5fb; color: #2e86c1; padding: 4px 10px; border-radius: 5px; font-size: 11px; font-weight: bold; }
+
+        /* --- MODALS --- */
+        .modal { 
+            display:none; position:fixed; top:0; left:0; width:100%; height:100%; 
+            background:rgba(0,0,0,0.7); justify-content:center; align-items:center; z-index: 10000;
+        }
+
+        /* --- IMPRESSION --- */
+        #ticket-print { display: none; font-family: 'Courier New', Courier, monospace; }
+        @media print {
+            body * { visibility: hidden; }
+            #ticket-print, #ticket-print * { visibility: visible; }
+            #ticket-print { position: absolute; left: 0; top: 0; width: 80mm; display: block; color: black; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="auth-overlay">
+        <div class="auth-card" id="login-box">
+            <h1>ARIFIFAFOOD</h1>
+            <p style="color: var(--gray); margin-bottom: 20px;">Connexion sécurisée</p>
+            <input type="text" id="user-in" placeholder="Nom d'utilisateur">
+            <input type="password" id="pass-in" placeholder="Mot de passe">
+            <button class="btn-auth" onclick="login()">SE CONNECTER</button>
+            <p style="margin-top:20px; font-size:13px; cursor:pointer; color: var(--info);" onclick="toggleAuth(true)">Créer un compte employé</p>
+        </div>
+        <div class="auth-card" id="signup-box" style="display:none;">
+            <h1>Inscription</h1>
+            <input type="text" id="reg-user" placeholder="Nom complet">
+            <input type="password" id="reg-pass" placeholder="Mot de passe">
+            <select id="reg-role">
+                <option value="caissier">Caissier</option>
+                <option value="admin">Administrateur</option>
+            </select>
+            <button class="btn-auth" onclick="register()">CRÉER LE COMPTE</button>
+            <p style="margin-top:20px; font-size:13px; cursor:pointer; color: var(--info);" onclick="toggleAuth(false)">Déjà inscrit ? Connexion</p>
+        </div>
+    </div>
+
+    <div id="main-app">
+        <aside class="sidebar">
+            <h2>ARIFIFAFOOD</h2>
+            <div class="nav-link active" onclick="showSec('pos')"><i class="fas fa-cash-register"></i> Caisse de Vente</div>
+            <div class="nav-link" onclick="showSec('history')"><i class="fas fa-history"></i> Journal des Ventes</div>
+            
+            <div id="admin-nav" style="display:none;">
+                <p style="font-size: 11px; color: #7f8c8d; margin: 30px 0 15px 10px; font-weight: bold; letter-spacing: 1px;">ZONE ADMIN</p>
+                <div class="nav-link" onclick="showSec('menu')"><i class="fas fa-utensils"></i> Gestion Menu</div>
+                <div class="nav-link" onclick="showSec('stock')"><i class="fas fa-boxes"></i> Gestion Stock <span id="badge-alert-stock" style="background:var(--danger); color:white; padding:2px 7px; border-radius:10px; font-size:10px; display:none;">!</span></div>
+            </div>
+            
+            <div style="margin-top:auto">
+                <p id="user-display" style="font-size: 12px; text-align: center; color: var(--gray); margin-bottom: 10px;"></p>
+                <div class="nav-link" onclick="location.reload()" style="color: var(--danger);"><i class="fas fa-power-off"></i> Déconnexion</div>
+            </div>
+        </aside>
+
+        <main class="content">
+            <section id="sec-pos" class="pos-container">
+                <div>
+                    <div class="cat-bar">
+                        <button class="cat-btn active" onclick="filterCat('Tous')">Tous</button>
+                        <button class="cat-btn" onclick="filterCat('Spaghetti')">Spaghetti</button>
+                        <button class="cat-btn" onclick="filterCat('Café')">Café</button>
+                        <button class="cat-btn" onclick="filterCat('Boissons')">Boissons</button>
+                        <button class="cat-btn" onclick="filterCat('Eau')">Eau</button>
+                    </div>
+                    <div class="product-grid" id="pos-grid"></div>
+                </div>
+                <div class="cart">
+                    <div class="cart-header"><i class="fas fa-shopping-basket"></i> Commande Actuelle</div>
+                    <div class="cart-items" id="cart-list"></div>
+                    <div class="cart-total">
+                        <div style="display:flex; justify-content:space-between; margin-bottom:15px; font-size: 18px;">
+                            <span>Total Global</span><b id="cart-total-val" style="color: var(--accent);">0 F</b>
+                        </div>
+                        <button class="btn-auth" onclick="validateOrder()"><i class="fas fa-print"></i> VALIDER & IMPRIMER</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="sec-menu" style="display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+                    <h2>Configuration du Menu</h2>
+                    <button class="btn-action btn-restock" style="padding:12px 20px;" onclick="openItemModal()">+ Ajouter un nouveau plat</button>
+                </div>
+                <table class="pro-table">
+                    <thead><tr><th>Plat / Article</th><th>Catégorie</th><th>Prix</th><th>Actions</th></tr></thead>
+                    <tbody id="menu-table-body"></tbody>
+                </table>
+            </section>
+
+            <section id="sec-stock" style="display:none;">
+                <h2>Inventaire & Stocks</h2>
+                <p style="margin-bottom: 20px; color: var(--gray);">Seul l'administrateur peut modifier les niveaux de stock.</p>
+                <table class="pro-table">
+                    <thead><tr><th>Article</th><th>En Stock</th><th>État</th><th>Mise à jour</th></tr></thead>
+                    <tbody id="stock-table-body"></tbody>
+                </table>
+            </section>
+
+            <section id="sec-history" style="display:none;">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+                    <h2>Journal des Ventes</h2>
+                    <button class="btn-action btn-restock" style="background:#27ae60;" onclick="exportCSV()"><i class="fas fa-file-excel"></i> Exporter Historique (Excel)</button>
+                </div>
+                <table class="pro-table">
+                    <thead><tr><th>Date & Heure</th><th>Vendeur</th><th>Articles</th><th>Montant</th></tr></thead>
+                    <tbody id="sales-table-body"></tbody>
+                </table>
+            </section>
+        </main>
+    </div>
+
+    <div id="item-modal" class="modal">
+        <div class="auth-card" style="width: 450px;">
+            <h2 id="modal-title" style="margin-bottom:20px;">Détails Article</h2>
+            <input type="hidden" id="edit-id">
+            <input type="text" id="in-name" placeholder="Nom (ex: Spaghetti Rognon)">
+            <select id="in-cat">
+                <option value="Spaghetti">Spaghetti</option>
+                <option value="Café">Café</option>
+                <option value="Boissons">Boissons</option>
+                <option value="Eau">Eau</option>
+            </select>
+            <input type="number" id="in-price" placeholder="Prix de vente (F)">
+            <input type="number" id="in-stock" placeholder="Quantité en stock">
+            <div style="display:flex; gap:10px; margin-top:20px;">
+                <button class="btn-auth" style="flex:1" onclick="saveItem()">ENREGISTRER</button>
+                <button class="btn-auth" style="background:var(--gray); flex:1" onclick="closeModal()">ANNULER</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="ticket-print">
+        <center>
+            <h1 style="margin:0;">ARIFIFAFOOD</h1>
+            <p>*** TICKET DE CAISSE ***</p>
+            <p id="t-date"></p>
+            <p id="t-vendeur"></p>
+            <hr style="border-top: 1px dashed black;">
+            <div id="t-items" style="text-align: left;"></div>
+            <hr style="border-top: 1px dashed black;">
+            <h2 id="t-total" style="text-align: right;"></h2>
+            <p>Merci de votre visite !</p>
+        </center>
+    </div>
+
+    <script>
+        // --- BASE DE DONNÉES INITIALE ---
+        let db = JSON.parse(localStorage.getItem('arififa_final_db')) || {
+            users: [],
+            menu: [
+                {id: 1, name: "Spaghetti Rognon", cat: "Spaghetti", price: 500, stock: 15},
+                {id: 2, name: "Spaghetti Viande", cat: "Spaghetti", price: 700, stock: 10},
+                {id: 3, name: "Petite Tasse Café", cat: "Café", price: 200, stock: 50},
+                {id: 4, name: "Capuccino", cat: "Café", price: 500, stock: 20},
+                {id: 5, name: "Canette Sucrerie", cat: "Boissons", price: 500, stock: 24},
+                {id: 6, name: "Petite Eau", cat: "Eau", price: 300, stock: 12}
+            ],
+            sales: []
+        };
+
+        let userActuel = null;
+        let panier = [];
+
+        // --- AUTH ---
+        function toggleAuth(isSignup) {
+            document.getElementById('login-box').style.display = isSignup ? 'none' : 'block';
+            document.getElementById('signup-box').style.display = isSignup ? 'block' : 'none';
+        }
+
+        function register() {
+            const u = document.getElementById('reg-user').value;
+            const p = document.getElementById('reg-pass').value;
+            const r = document.getElementById('reg-role').value;
+            if(!u || !p) return alert("Champs obligatoires !");
+            db.users.push({u, p, r});
+            saveDB();
+            alert("Compte créé ! Connectez-vous.");
+            toggleAuth(false);
+        }
+
+        function login() {
+            const u = document.getElementById('user-in').value;
+            const p = document.getElementById('pass-in').value;
+            const user = db.users.find(x => x.u === u && x.p === p);
+            if(user) {
+                userActuel = user;
+                document.getElementById('auth-overlay').style.display = 'none';
+                document.getElementById('main-app').style.display = 'grid';
+                document.getElementById('user-display').innerHTML = `<i class="fas fa-user-circle"></i> ${user.u} (${user.r})`;
+                if(user.r === 'admin') document.getElementById('admin-nav').style.display = 'block';
+                renderAll();
+            } else { alert("Utilisateur ou mot de passe incorrect"); }
+        }
+
+        // --- NAVIGATION ---
+        function showSec(id) {
+            document.querySelectorAll('section').forEach(s => s.style.display = 'none');
+            document.getElementById('sec-' + id).style.display = (id === 'pos' ? 'grid' : 'block');
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            event.currentTarget.classList.add('active');
+            renderAll();
+        }
+
+        // --- GESTION MENU & STOCK ---
+        function openItemModal(id = null) {
+            document.getElementById('item-modal').style.display = 'flex';
+            if(id) {
+                const item = db.menu.find(x => x.id === id);
+                document.getElementById('edit-id').value = item.id;
+                document.getElementById('in-name').value = item.name;
+                document.getElementById('in-cat').value = item.cat;
+                document.getElementById('in-price').value = item.price;
+                document.getElementById('in-stock').value = item.stock;
+                document.getElementById('modal-title').innerText = "Modifier l'article";
+            } else {
+                document.getElementById('edit-id').value = "";
+                document.getElementById('in-name').value = "";
+                document.getElementById('in-price').value = "";
+                document.getElementById('in-stock').value = "";
+                document.getElementById('modal-title').innerText = "Ajouter au Menu";
+            }
+        }
+
+        function closeModal() { document.getElementById('item-modal').style.display = 'none'; }
+
+        function saveItem() {
+            const id = document.getElementById('edit-id').value;
+            const name = document.getElementById('in-name').value;
+            const cat = document.getElementById('in-cat').value;
+            const price = parseInt(document.getElementById('in-price').value);
+            const stock = parseInt(document.getElementById('in-stock').value);
+
+            if(!name || isNaN(price)) return alert("Saisie invalide");
+
+            if(id) {
+                const idx = db.menu.findIndex(x => x.id == id);
+                db.menu[idx] = {id: parseInt(id), name, cat, price, stock};
+            } else {
+                db.menu.push({id: Date.now(), name, cat, price, stock});
+            }
+            saveDB(); closeModal(); renderAll();
+        }
+
+        function deleteItem(id) {
+            if(confirm("Confirmer la suppression ?")) {
+                db.menu = db.menu.filter(x => x.id !== id);
+                saveDB(); renderAll();
+            }
+        }
+
+        // --- CAISSE & COMMANDE ---
+        function addToCart(id) {
+            const prod = db.menu.find(x => x.id === id);
+            if(prod.stock <= 0) return alert("RUPTURE DE STOCK !");
+            panier.push({...prod});
+            renderCart();
+        }
+
+        function renderCart() {
+            const list = document.getElementById('cart-list');
+            list.innerHTML = "";
+            let total = 0;
+            panier.forEach((item, idx) => {
+                total += item.price;
+                list.innerHTML += `<div class="cart-row">
+                    <span>${item.name}</span>
+                    <span><b>${item.price} F</b> <i class="fas fa-times-circle" onclick="panier.splice(${idx},1);renderCart()" style="color:var(--danger); cursor:pointer; margin-left:10px;"></i></span>
+                </div>`;
+            });
+            document.getElementById('cart-total-val').innerText = total + " F";
+        }
+
+        function validateOrder() {
+            if(panier.length === 0) return;
+            const total = panier.reduce((a, b) => a + b.price, 0);
+            
+            // MAJ Stock
+            panier.forEach(p => {
+                const m = db.menu.find(x => x.id === p.id);
+                m.stock--;
+            });
+
+            const sale = {
+                date: new Date().toLocaleString(),
+                vendeur: userActuel.u,
+                items: panier.map(i => i.name).join(", "),
+                total: total
+            };
+            db.sales.push(sale);
+            saveDB();
+
+            // Impression
+            document.getElementById('t-date').innerText = "Date: " + sale.date;
+            document.getElementById('t-vendeur').innerText = "Vendeur: " + sale.vendeur;
+            document.getElementById('t-items').innerHTML = panier.map(i => `<div style="display:flex; justify-content:space-between;"><span>${i.name}</span><span>${i.price}F</span></div>`).join('');
+            document.getElementById('t-total').innerText = "TOTAL: " + total + " F";
+            
+            window.print();
+            panier = [];
+            renderCart();
+            renderAll();
+        }
+
+        // --- AFFICHAGE GENERAL ---
+        function renderAll() {
+            // Caisse
+            const grid = document.getElementById('pos-grid');
+            grid.innerHTML = db.menu.map(i => `
+                <div class="product-card" onclick="addToCart(${i.id})">
+                    <span class="badge-cat">${i.cat}</span>
+                    <p style="margin-top:10px; font-weight:600;">${i.name}</p>
+                    <b>${i.price} F</b>
+                    <p style="font-size:11px; color:${i.stock < 5 ? 'var(--danger)' : 'var(--gray)'}">Stock: ${i.stock}</p>
+                </div>
+            `).join('');
+
+            // Menu Admin
+            document.getElementById('menu-table-body').innerHTML = db.menu.map(i => `
+                <tr>
+                    <td><b>${i.name}</b></td>
+                    <td><span class="badge-cat">${i.cat}</span></td>
+                    <td>${i.price} F</td>
+                    <td>
+                        <button class="btn-action btn-edit" onclick="openItemModal(${i.id})"><i class="fas fa-edit"></i> Éditer</button>
+                        <button class="btn-action btn-delete" onclick="deleteItem(${i.id})"><i class="fas fa-trash"></i> Suppr</button>
+                    </td>
+                </tr>
+            `).join('');
+
+            // Stock Admin
+            const stockTable = document.getElementById('stock-table-body');
+            let lowCount = 0;
+            stockTable.innerHTML = db.menu.map(i => {
+                if(i.stock < 5) lowCount++;
+                return `<tr>
+                    <td>${i.name}</td>
+                    <td><b>${i.stock}</b></td>
+                    <td style="color:${i.stock < 5 ? 'var(--danger)' : 'var(--success)'}; font-weight:bold;">${i.stock < 5 ? '⚠️ BAS' : '✅ OK'}</td>
+                    <td><button class="btn-action btn-restock" onclick="openItemModal(${i.id})"><i class="fas fa-plus-circle"></i> Réapprovisionner</button></td>
+                </tr>`;
+            }).join('');
+            
+            const badge = document.getElementById('badge-alert-stock');
+            if(lowCount > 0) { badge.style.display = 'inline'; badge.innerText = lowCount; } else { badge.style.display = 'none'; }
+
+            // Historique
+            document.getElementById('sales-table-body').innerHTML = db.sales.slice().reverse().map(s => `
+                <tr>
+                    <td>${s.date}</td>
+                    <td>${s.vendeur}</td>
+                    <td style="font-size:12px; color:var(--gray)">${s.items}</td>
+                    <td><b>${s.total} F</b></td>
+                </tr>
+            `).join('');
+        }
+
+        function filterCat(cat) {
+            document.querySelectorAll('.cat-btn').forEach(b => b.classList.toggle('active', b.innerText === cat));
+            const items = cat === 'Tous' ? db.menu : db.menu.filter(i => i.cat === cat);
+            document.getElementById('pos-grid').innerHTML = items.map(i => `
+                <div class="product-card" onclick="addToCart(${i.id})">
+                    <span class="badge-cat">${i.cat}</span>
+                    <p style="margin-top:10px; font-weight:600;">${i.name}</p>
+                    <b>${i.price} F</b>
+                    <p style="font-size:11px; color:${i.stock < 5 ? 'var(--danger)' : 'var(--gray)'}">Stock: ${i.stock}</p>
+                </div>
+            `).join('');
+        }
+
+        function exportCSV() {
+            let csv = "Date,Vendeur,Articles,Total\n";
+            db.sales.forEach(s => csv += `"${s.date}","${s.vendeur}","${s.items}",${s.total}\n`);
+            const blob = new Blob([csv], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Ventes_ARIFIFAFOOD_${new Date().toLocaleDateString()}.csv`;
+            a.click();
+        }
+
+        function saveDB() { localStorage.setItem('arififa_final_db', JSON.stringify(db)); }
+    </script>
+</body>
+</html>
